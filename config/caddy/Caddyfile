@@ -15,6 +15,7 @@ http://reverse-proxy:2034 {
 	log
 	@model_server_unauthorized expression `{http.request.header.Authorization} != "Bearer " + {env.MODEL_SERVER_API_KEY}`
 	@admin_model_server path /model_server/server_info
+	@user_inference_api path /v1/* {$MODEL_GATEWAY_V1_PREFIX}/v1/*
 	@grafana path /grafana /grafana/*
 	@internal_telemetry path /metrics /otlp /otlp/*
 
@@ -28,15 +29,15 @@ http://reverse-proxy:2034 {
 		## https://www.rfc-editor.org/rfc/rfc9110.html#name-challenge-and-response
 		respond @model_server_unauthorized 401
 		uri strip_prefix /model_server
-		reverse_proxy model-server:{$MODEL_SERVER_PORT}
+		reverse_proxy {$MODEL_SERVER_HOST}:{$MODEL_SERVER_PORT}
 	}
 
 	## User inference API endpoints
-	handle /v1/* {
+	handle @user_inference_api {
 		tracing {
-			span v1
+			span model-gateway-inference-api
 		}
-		rewrite * {$MODEL_GATEWAY_V1_PREFIX}{uri}
+		rewrite /v1/* {$MODEL_GATEWAY_V1_PREFIX}{uri}
 		reverse_proxy model-gateway:{$MODEL_GATEWAY_PORT} {
 			flush_interval -1
 		}
@@ -49,10 +50,7 @@ http://reverse-proxy:2034 {
 
 	## User model-gateway endpoints
 	tracing {
-		span gateway
-	}
-	reverse_proxy /api/* model-gateway:{$MODEL_GATEWAY_PORT} {
-		flush_interval -1
+		span model-gateway
 	}
 	reverse_proxy model-gateway:{$MODEL_GATEWAY_PORT}
 }

@@ -26,6 +26,13 @@ generate_grafana_notification_policy() {
 }' "$@" >"$root/config/grafana/provisioning/alerting/notification-policy.json"
 }
 
+print_model_server_status() {
+  local status="$1"
+  echo "\
+# Model Server
+  Status: $status"
+}
+
 ## Save the original stdout, then redirect stdout to stderr
 exec 3>&1
 exec 1>&2
@@ -56,6 +63,9 @@ source_env="$example"
 [[ -f "$out.bak" ]] && source_env="$out.bak"
 
 declare -A val=()
+
+val[PROJECT_DIR]="$root"
+COMPOSE_PROFILES=
 
 https_opt=false
 google_sso_opt=false
@@ -149,7 +159,7 @@ if $smtp_opt; then
     fi
   fi
   val[SMTP_SENDER_DOMAIN]="$SMTP_SENDER_DOMAIN"
-  val[COMPOSE_PROFILES]=smtp-relay
+  add_deploy_service smtp-relay
 fi
 
 if $google_sso_opt; then
@@ -195,7 +205,7 @@ fi
 generate_grafana_notification_policy "${gf_contact_points[@]}"
 
 ## Configure DCGM exporter
-if check_hardware_target nvidia 2>&1 && confirm "Collect NVIDIA GPU metrics with DCGM Exporter?"; then
+if check_hardware_target nvidia && confirm "Collect NVIDIA GPU metrics with DCGM Exporter?"; then
   echo "Press Enter to use the DCGM exporter that is part of the stack"
   if confirm "Use the DCGM exporter on the host?"; then
     val[DCGM_EXPORTER_REPLICAS]=0
@@ -227,15 +237,31 @@ echo "Wait for the system to configure the model gateway..."
 model_gateway_env_setup
 
 print_section "Model server configuration"
-echo "A Hugging Face token can increase model download limits"
-prompt_secret_default HF_TOKEN ""
-val[HF_TOKEN]="$HF_TOKEN"
+if confirm "Deploy the model server?"; then
+  echo "A Hugging Face token can increase model download limits"
+  prompt_secret_default HF_TOKEN ""
+  val[HF_TOKEN]="$HF_TOKEN"
+  add_deploy_service model-server
+else
+  val[HARDWARE_TARGET]=
+  val[MODEL_NAME]=
+  val[MODEL_PUBLISHER]=
+  val[MODEL_SERVER]=
+  val[RECIPE_DIR]=
+  val[COMPOSE_FILE]=compose-base.yaml
+  val[MODEL_SERVER_HOST]=
+  val[OTELCOL_MS_METRICS_RECEIVER]=
+fi
 val[MODEL_SERVER_API_KEY]=$(get_default_value MODEL_SERVER_API_KEY || echo "sk-$(openssl rand -hex 32)")
+
+val[COMPOSE_PROFILES]="${COMPOSE_PROFILES}"
 
 write_env "$example"
 source_env="$out"
 
-"$root/model-selection.sh" --no-start
+if is_deploy_service model-server; then
+  "$root/model-selection.sh" --no-start
+fi
 
 print_section "End of configuration"
 
@@ -273,11 +299,20 @@ Failed to start the OpenCairn stack. To check the docker logs:
   fi
 
   if check_service_status model-gateway >/dev/null; then
-    model_gateway_set_metadata "$URI_SCHEME" "$STACK_DOMAIN:$STACK_PORT" || true
-    check_model_gateway_status "$URI_SCHEME" "$STACK_DOMAIN:$STACK_PORT" "$(get_deploy_value MODEL_PUBLISHER)/$(get_deploy_value MODEL_NAME)" >/dev/null || model_gateway_status=Unhealthy
+    check_model_gateway_status "$URI_SCHEME" "$STACK_DOMAIN:$STACK_PORT" || model_gateway_status=Unhealthy
+    if is_deploy_service model-server; then
+      model_server_base_url="http://$(get_deploy_value MODEL_SERVER_HOST):$(get_deploy_value MODEL_SERVER_PORT)"
+      MODEL_SERVER_API_KEY=$(get_deploy_value MODEL_SERVER_API_KEY)
+      model_gateway_add_provider "$URI_SCHEME" "$STACK_DOMAIN:$STACK_PORT" "$model_server_base_url" "$MODEL_SERVER_API_KEY" >/dev/null || true
+      check_model_server_status "$URI_SCHEME" "$STACK_DOMAIN:$STACK_PORT" >/dev/null || model_server_status=Down
+      model_gateway_set_metadata "$URI_SCHEME" "$STACK_DOMAIN:$STACK_PORT" || true
+      check_model_server_chat_completion "$URI_SCHEME" "$STACK_DOMAIN:$STACK_PORT" "$(get_deploy_value MODEL_PUBLISHER)/$(get_deploy_value MODEL_NAME)" >/dev/null || model_server_status=Down
+    fi
     model_gateway_status="${model_gateway_status:-Healthy}"
+    model_server_status="${model_server_status:-Healthy}"
   fi
   model_gateway_status="${model_gateway_status:-Unhealthy}"
+  model_server_status="${model_server_status:-Unhealthy}"
 
   if check_service_status observability-stack >/dev/null; then
     observability_status=Healthy
@@ -300,6 +335,11 @@ exec 3>&-
 
 print_model_gateway_status "$url" "${model_gateway_status:--}"
 echo ""
+
+if is_deploy_service model-server; then
+  print_model_server_status "$model_server_status"
+  echo ""
+fi
 
 echo "\
 # Observability

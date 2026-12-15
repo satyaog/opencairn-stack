@@ -40,7 +40,7 @@ receivers:
           scrape_interval: 5s
           static_configs:
             - targets:
-                - "model-server:${env:MODEL_SERVER_PORT}"
+                - "${env:MODEL_SERVER_HOST}:${env:MODEL_SERVER_PORT}"
   prometheus/dcgm:
     config:
       scrape_configs:
@@ -48,7 +48,7 @@ receivers:
           scrape_interval: 30s
           static_configs:
             - targets:
-                - "${env:DCGM_EXPORTER_TARGET}:${env:DCGM_EXPORTER_PORT}"
+                - "${env:DCGM_EXPORTER_HOST}:${env:DCGM_EXPORTER_PORT}"
   prometheus/node:
     config:
       scrape_configs:
@@ -56,7 +56,7 @@ receivers:
           scrape_interval: 30s
           static_configs:
             - targets:
-                - "${env:NODE_EXPORTER_TARGET}:${env:NODE_EXPORTER_PORT}"
+                - "${env:NODE_EXPORTER_HOST}:${env:NODE_EXPORTER_PORT}"
 
   docker_stats:
     endpoint: tcp://docker-socket-proxy:${env:DOCKER_SOCKET_PROXY_PORT}
@@ -166,11 +166,11 @@ service:
       processors: [memory_limiter, batch]
       exporters: [otlp_http/metrics]
     metrics/model_server:
-      receivers: [prometheus/model_server]
+      receivers: ${env:OTELCOL_MS_METRICS_RECEIVERS}
       processors: [memory_limiter, metrics_transform, batch]
       exporters: [otlp_http/metrics]
     metrics/hardware:
-      receivers: ${env:OTELCOL_METRICS_RECEIVERS}
+      receivers: ${env:OTELCOL_HW_METRICS_RECEIVERS}
       processors: [memory_limiter, batch]
       exporters: [otlp_http/metrics]
     metrics:

@@ -19,6 +19,11 @@ out="$root/.env"
 ## Use the file .env as the source.
 source_env="$out"
 
+if ! is_deploy_service model server; then
+  echo "No model server to deploy"
+  exit 1
+fi
+
 declare -A val=()
 
 print_section "Model selection"

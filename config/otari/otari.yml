@@ -3,12 +3,6 @@ enable_metrics: true
 require_pricing: false
 import_configured_providers: false
 
-providers:
-  local:
-    provider_type: vllm
-    api_base: http://model-server:${MODEL_SERVER_PORT}/v1
-    api_key: ${MODEL_SERVER_API_KEY}
-
 ## --- Gateway-run tools: off ---
 web_fetch_enabled: false
 code_execution_executor: provider

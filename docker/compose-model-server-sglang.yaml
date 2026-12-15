@@ -1,5 +1,8 @@
 services:
   model-server:
+    extends:
+      file: docker/compose-model-server.yaml
+      service: model-server
     image: lmsysorg/sglang:v0.5.21
     shm_size: 32gb
     ulimits:

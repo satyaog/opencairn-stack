@@ -16,7 +16,8 @@ model_gateway_env_setup() {
 }
 
 model_gateway_set_metadata() {
-  local OTARI_MASTER_KEY=$(get_deploy_value OTARI_MASTER_KEY)
+  local OTARI_MASTER_KEY
+  OTARI_MASTER_KEY=$(get_deploy_value OTARI_MASTER_KEY)
 
   local scheme="$1"
   local host_port="$2"
@@ -53,8 +54,74 @@ model_gateway_set_metadata() {
 }' <<< "$model_metadata")" >/dev/null
 }
 
+model_gateway_add_provider() {
+  local OTARI_MASTER_KEY
+  OTARI_MASTER_KEY=$(get_deploy_value OTARI_MASTER_KEY)
+
+  local scheme="$1"
+  local host_port="$2"
+  local model_server_base_url="$3"
+  local model_server_api_key="$4"
+  local _provider="local"
+  local providers
+
+  providers=$(curl -fsS --max-time 10 --insecure --resolve "$host_port:127.0.0.1" "$scheme://$host_port/api/v1/hosted-providers" -H "Authorization: Bearer $OTARI_MASTER_KEY")
+  echo "$providers" | jq -e --arg provider "$_provider" '.data[].name==$provider' >/dev/null || \
+  curl -fsS --max-time 10 --insecure --resolve "$host_port:127.0.0.1" "$scheme://$host_port/api/v1/hosted-providers" \
+    -H "Authorization: Bearer $OTARI_MASTER_KEY" -H "Content-Type: application/json" \
+    -d "$(jq -n --arg name "$_provider" --arg api_base "$model_server_base_url/v1" --arg api_key "$model_server_api_key" '
+{
+  name: $name,
+  provider: "openai",
+  api_base: $api_base,
+  api_key: $api_key,
+  serves_unlisted_models: true
+}')"
+}
+
 check_model_gateway_status() {
-  local OTARI_MASTER_KEY=$(get_deploy_value OTARI_MASTER_KEY)
+  local scheme="$1"
+  local host_port="$2"
+
+  curl -fsS --max-time 10 --insecure --resolve "$host_port:127.0.0.1" "$scheme://$host_port/api/v1/health/readiness" | jq -e '.status=="healthy"' >/dev/null
+}
+
+print_model_gateway_status() {
+  local OTARI_MASTER_KEY
+  OTARI_MASTER_KEY=$(get_deploy_value OTARI_MASTER_KEY)
+
+  local url="$1"
+  local status="$2"
+  local bootstrap_key
+  bootstrap_key=$(docker compose logs model-gateway 2>&1 | grep -Exm1 "model-gateway-[0-9]\s+\| tk-[^ ]+" | cut -d"|" -f2 || echo)
+  bootstrap_key=${bootstrap_key# }
+
+  echo "\
+# Model Gateway
+  URL: $url
+  Master key: $OTARI_MASTER_KEY"
+  if [[ -n "$bootstrap_key" ]]; then
+    echo "\
+  Bootstrap API key: $bootstrap_key"
+  fi
+  echo "\
+  Status: $status"
+}
+
+check_model_server_status() {
+  local OTARI_MASTER_KEY
+  OTARI_MASTER_KEY=$(get_deploy_value OTARI_MASTER_KEY)
+
+  local scheme="$1"
+  local host_port="$2"
+  local _provider="local"
+
+  curl -fsS --max-time 10 --insecure --resolve "$host_port:127.0.0.1" "$scheme://$host_port/v1/models" -H "Authorization: Bearer $OTARI_MASTER_KEY" | jq -e --arg provider "$_provider" 'any(.data[]; .owned_by==$provider)'
+}
+
+check_model_server_chat_completion() {
+  local OTARI_MASTER_KEY
+  OTARI_MASTER_KEY=$(get_deploy_value OTARI_MASTER_KEY)
 
   local scheme="$1"
   local host_port="$2"
@@ -69,26 +136,4 @@ check_model_gateway_status() {
   model: $model,
   messages: [{"role": "user", "content": "Hello"}]
 }')"
-}
-
-print_model_gateway_status() {
-  local OTARI_MASTER_KEY=$(get_deploy_value OTARI_MASTER_KEY)
-
-  local url="$1"
-  local status="$2"
-  local bootstrap_key
-
-  bootstrap_key=$(docker compose logs model-gateway 2>&1 | grep -Exm1 "model-gateway-[0-9]\s+\| tk-[^ ]+" | cut -d"|" -f2 || echo)
-  bootstrap_key=${bootstrap_key# }
-
-  echo "\
-# Model Gateway
-  URL: $url
-  Master key: $OTARI_MASTER_KEY"
-  if [[ -n "$bootstrap_key" ]]; then
-    echo "\
-  Bootstrap API key: $bootstrap_key"
-  fi
-  echo "\
-  Status: $status"
 }

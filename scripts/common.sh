@@ -211,7 +211,13 @@ print_section() {
 }
 
 check_service_status() {
-  docker inspect --format '{{.State.Health.Status}}' $(docker compose ps -q $1) | grep -qx healthy
+  local id
+  id=$(docker compose ps -q "$1")
+  docker inspect --format '{{.State.Health.Status}}' "$id" | grep -qx healthy
+}
+
+add_deploy_service() {
+  COMPOSE_PROFILES="${COMPOSE_PROFILES:+$COMPOSE_PROFILES,}$1"
 }
 
 is_deploy_service() {
@@ -226,4 +232,8 @@ is_stack_deployed() {
 
 parse_model_metadata() {
   yq -p=toml -o=json - < "./$1/model.toml"
+}
+
+is_host_model_server() {
+  ! is_deploy_service model-server && [[ "${MODEL_SERVER_HOST:-}" == "host.docker.internal" ]]
 }

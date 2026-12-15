@@ -66,7 +66,7 @@ jobs:
       - name: Validate compose file
         env:
           COMPOSE_FILE: ${{ matrix.compose_file }}
-        run: docker compose -f "$COMPOSE_FILE" config --no-interpolate --quiet
+        run: docker compose --project-directory "." -f "$COMPOSE_FILE" config --no-interpolate --quiet
 
   validate-caddy:
     runs-on: ubuntu-latest

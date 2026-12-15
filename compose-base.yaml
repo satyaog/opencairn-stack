@@ -17,9 +17,10 @@ services:
       REVERSE_PROXY_CONTAINER_PORT: ${REVERSE_PROXY_CONTAINER_PORT:?}
       CADDY_TLS: ${CADDY_TLS}
       MODEL_GATEWAY_PORT: ${MODEL_GATEWAY_PORT:?}
-      MODEL_GATEWAY_V1_PREFIX: ${MODEL_GATEWAY_V1_PREFIX:?}
-      MODEL_SERVER_API_KEY: ${MODEL_SERVER_API_KEY:?}
-      MODEL_SERVER_PORT: ${MODEL_SERVER_PORT:?}
+      MODEL_GATEWAY_V1_PREFIX: ${MODEL_GATEWAY_V1_PREFIX}
+      MODEL_SERVER_API_KEY: ${MODEL_SERVER_API_KEY}
+      MODEL_SERVER_HOST: ${MODEL_SERVER_HOST}
+      MODEL_SERVER_PORT: ${MODEL_SERVER_PORT}
       GF_SERVER_HTTP_PORT: ${GF_SERVER_HTTP_PORT:?}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:?}
       OTEL_EXPORTER_OTLP_INSECURE: ${OTEL_EXPORTER_OTLP_INSECURE:?}
@@ -30,8 +31,9 @@ services:
       - ./config/caddy:/etc/caddy:ro
       - ${TLS_CERTS_DIR:?}:/tls_certs:ro
     networks:
-      ingress: {}
-      stack_internal: {}
+      ingress:
+      stack_internal:
+        gw_priority: 1
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:2019/metrics"]
       interval: 30s
@@ -53,7 +55,6 @@ services:
       OTARI_DATABASE_URL: postgresql://${MODEL_GATEWAY_POSTGRES_USER:?}:${MODEL_GATEWAY_POSTGRES_PASSWORD:?}@model-gateway-postgres:${MODEL_GATEWAY_POSTGRES_PORT:?}/${MODEL_GATEWAY_POSTGRES_DB:?}
       OTARI_MASTER_KEY: ${OTARI_MASTER_KEY:?}
       OTARI_SECRET_KEY: ${OTARI_SECRET_KEY}
-      MODEL_SERVER_API_KEY: ${MODEL_SERVER_API_KEY:?}
       OTARI_PROVIDER_USER_IDENTIFIER_KEY: ${OTARI_PROVIDER_USER_IDENTIFIER_KEY:?}
       MODEL_SERVER_PORT: ${MODEL_SERVER_PORT:?}
       OTARI_MAIL_FROM_EMAIL: ${OTARI_MAIL_FROM_EMAIL}
@@ -70,9 +71,12 @@ services:
       - /app/config.yml
     volumes:
       - ./config/otari/otari.yml:/app/config.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
-      egress: {}
-      stack_internal: {}
+      egress:
+      stack_internal:
+        gw_priority: 1
     healthcheck:
       ## curl is not available in the 0.58.0 image
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${MODEL_GATEWAY_PORT:?}/api/v1/health')"]
@@ -85,6 +89,7 @@ services:
         condition: service_healthy
       model-server:
         condition: service_healthy
+        required: false
       observability-stack:
         condition: service_started
     logging: *logging
@@ -105,41 +110,23 @@ services:
       RELAYHOST_USERNAME: ${SMTP_USER}
       RELAYHOST_PASSWORD: ${SMTP_PASSWORD}
     networks:
-      stack_internal: {}
       egress: {}
+      stack_internal:
+        gw_priority: 1
     profiles: [smtp-relay]
     logging: *logging
 
   model-server:
-    restart: unless-stopped
     security_opt:
       - "no-new-privileges:true"
-    env_file:
-      - path: ${RECIPE_DIR:?}/.env
-        required: false
-    environment:
-      HF_TOKEN: ${HF_TOKEN}
-      HF_HOME: /root/.cache/huggingface
-    volumes:
-      - ./data/.cache/huggingface:/root/.cache/huggingface
-      - type: bind
-        source: ${RECIPE_DIR:?}/model-server-config.yaml
-        target: /etc/model-server/config.yaml
-        read_only: true
-        bind:
-          create_host_path: false
     networks:
-      egress: {}
-      stack_internal: {}
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:${MODEL_SERVER_PORT:?}/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 45m
+      egress:
+      stack_internal:
+        gw_priority: 1
     depends_on:
       observability-stack:
         condition: service_started
+    profiles: [model-server]
     logging: *logging
 
   observability-stack:
@@ -150,13 +137,14 @@ services:
     environment:
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:?}
       MODEL_GATEWAY_PORT: ${MODEL_GATEWAY_PORT:?}
-      MODEL_SERVER_PORT: ${MODEL_SERVER_PORT:?}
+      MODEL_SERVER_HOST: ${MODEL_SERVER_HOST}
+      MODEL_SERVER_PORT: ${MODEL_SERVER_PORT}
       ENABLE_LOGS_GRAFANA: true
       ENABLE_LOGS_LOKI: true
       ENABLE_LOGS_OTELCOL: true
       ENABLE_LOGS_PROMETHEUS: true
       ENABLE_LOGS_TEMPO: true
-      DCGM_EXPORTER_TARGET: ${DCGM_EXPORTER_TARGET:?}
+      DCGM_EXPORTER_HOST: ${DCGM_EXPORTER_HOST:?}
       DCGM_EXPORTER_PORT: ${DCGM_EXPORTER_PORT:?}
       DOCKER_SOCKET_PROXY_PORT: ${DOCKER_SOCKET_PROXY_PORT:?}
       GF_ANALYTICS_REPORTING_ENABLED: false
@@ -184,7 +172,7 @@ services:
       # Use plain SMTP on the internal network. The relay handles upstream TLS.
       GF_SMTP_STARTTLS_POLICY: NoStartTLS
       ALERT_TO_EMAIL_ADDRESSES: ${ALERT_TO_EMAIL_ADDRESSES}
-      NODE_EXPORTER_TARGET: ${NODE_EXPORTER_TARGET:?}
+      NODE_EXPORTER_HOST: ${NODE_EXPORTER_HOST:?}
       NODE_EXPORTER_PORT: ${NODE_EXPORTER_PORT:?}
       OTEL_HEALTH_CHECK_PORT: ${OTEL_HEALTH_CHECK_PORT:?}
       OTEL_LOKI_PORT: ${OTEL_LOKI_PORT:?}
@@ -192,7 +180,8 @@ services:
       OTEL_OTLP_HTTP_PORT: ${OTEL_OTLP_HTTP_PORT:?}
       OTEL_PROMETHEUS_PORT: ${OTEL_PROMETHEUS_PORT:?}
       OTEL_TEMPO_OTLP_HTTP_PORT: ${OTEL_TEMPO_OTLP_HTTP_PORT:?}
-      OTELCOL_METRICS_RECEIVERS: ${OTELCOL_METRICS_RECEIVERS:?}
+      OTELCOL_HW_METRICS_RECEIVERS: ${OTELCOL_HW_METRICS_RECEIVERS:?}
+      OTELCOL_MS_METRICS_RECEIVERS: ${OTELCOL_MS_METRICS_RECEIVERS:?}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-http://reverse-proxy:2034/null}
       GOMEMLIMIT: 1536MiB  # 75% of the memory_limiter processor
     volumes:
@@ -215,8 +204,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
-      egress: {}
-      stack_internal: {}
+      egress:
+      stack_internal:
+        gw_priority: 1
     depends_on:
       dcgm-exporter:
         condition: service_started
@@ -312,6 +302,9 @@ networks:
       com.docker.network.bridge.enable_ip_masquerade: "false"
       com.docker.network.bridge.enable_icc: "false"
   egress:
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"
+  ## Services set "gw_priority: 1" on stack_internal so Docker DNS returns this address first. Without it, a service gets the egress address and the connection fails (enable_icc: "false").
   stack_internal:
     internal: true
     driver_opts:

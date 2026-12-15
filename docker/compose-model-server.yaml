@@ -1,0 +1,23 @@
+services:
+  model-server:
+    restart: unless-stopped
+    env_file:
+      - path: ${RECIPE_DIR:?}/.env
+        required: false
+    environment:
+      HF_TOKEN: ${HF_TOKEN}
+      HF_HOME: /root/.cache/huggingface
+    volumes:
+      - ${PROJECT_DIR:?}/data/.cache/huggingface:/root/.cache/huggingface
+      - type: bind
+        source: ${RECIPE_DIR:?}/model-server-config.yaml
+        target: /etc/model-server/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:${MODEL_SERVER_PORT:?}/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45m
