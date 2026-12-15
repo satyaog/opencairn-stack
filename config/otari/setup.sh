@@ -18,8 +18,11 @@ model_gateway_env_setup() {
 model_gateway_set_metadata() {
   local OTARI_MASTER_KEY=$(get_deploy_value OTARI_MASTER_KEY)
 
-  local scheme="$1"
-  local host_port="$2"
+  local url="$1"
+
+  local scheme="${url%%://*}"             # http[s]
+  local authority="${url#*://}"
+  local authority="${authority%%[/?#]*}"  # domain:port
   local model
   local model_metadata
   local _provider="local"
@@ -34,7 +37,7 @@ model_gateway_set_metadata() {
   ) | unique | if length == 0 then null else . end
 ' <<< "$model_metadata")
 
-  curl -fsS --max-time 10 --insecure --resolve "$host_port:127.0.0.1" -X PUT "$scheme://$host_port/api/v1/model-overrides/$_provider:$model" \
+  curl -fsS --max-time 10 --insecure --resolve "$authority:127.0.0.1" -X PUT "$url/api/v1/model-overrides/$_provider:$model" \
     -H "Authorization: Bearer $OTARI_MASTER_KEY" -H "Content-Type: application/json" \
     -d "$(jq --argjson input_modalities "$input_modalities" '
 {
@@ -44,7 +47,7 @@ model_gateway_set_metadata() {
   input_modalities: $input_modalities
 }' <<< "$model_metadata")" >/dev/null
 
-  curl -fsS --max-time 10 --insecure --resolve "$host_port:127.0.0.1" "$scheme://$host_port/api/v1/pricing" \
+  curl -fsS --max-time 10 --insecure --resolve "$authority:127.0.0.1" "$url/api/v1/pricing" \
     -H "Authorization: Bearer $OTARI_MASTER_KEY" -H "Content-Type: application/json" \
     -d "$(jq --arg model_key "$_provider:$model" '
 {
@@ -56,13 +59,16 @@ model_gateway_set_metadata() {
 check_model_gateway_status() {
   local OTARI_MASTER_KEY=$(get_deploy_value OTARI_MASTER_KEY)
 
-  local scheme="$1"
-  local host_port="$2"
+  local url="$1"
+
+  local scheme="${url%%://*}"             # http[s]
+  local authority="${url#*://}"
+  local authority="${authority%%[/?#]*}"  # domain:port
   local model="$3"
   local _provider="local"
 
   # Check that the model server responds to a chat request
-  curl -fsS --max-time 60 --insecure --resolve "$host_port:127.0.0.1" "$scheme://$host_port/v1/chat/completions" \
+  curl -fsS --max-time 60 --insecure --resolve "$authority:127.0.0.1" "$url/v1/chat/completions" \
     -H "Authorization: Bearer $OTARI_MASTER_KEY" -H "Content-Type: application/json" \
     -d "$(jq -n --arg model "$_provider:$model" '{
   user: "default",

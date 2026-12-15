@@ -15,7 +15,8 @@ http://reverse-proxy:2034 {
 	log
 	@model_server_unauthorized expression `{http.request.header.Authorization} != "Bearer " + {env.MODEL_SERVER_API_KEY}`
 	@admin_model_server path /model_server/server_info
-	@grafana path /grafana /grafana/*
+	@model_gateway path /model_gateway /model_gateway/*
+	@observability path /observability /observability/*
 	@internal_telemetry path /metrics /otlp /otlp/*
 
 	{$CADDY_TLS}
@@ -34,7 +35,7 @@ http://reverse-proxy:2034 {
 	## User inference API endpoints
 	handle /v1/* {
 		tracing {
-			span v1
+			span inference
 		}
 		rewrite * {$MODEL_GATEWAY_V1_PREFIX}{uri}
 		reverse_proxy model-gateway:{$MODEL_GATEWAY_PORT} {
@@ -42,17 +43,19 @@ http://reverse-proxy:2034 {
 		}
 	}
 
-	## User grafana endpoints
-	handle @grafana {
-		reverse_proxy observability-stack:{$GF_SERVER_HTTP_PORT}
+	## User observability endpoints
+	handle @observability {
+		reverse_proxy observability:{$GF_SERVER_HTTP_PORT}
 	}
 
 	## User model-gateway endpoints
-	tracing {
-		span gateway
+	handle @model_gateway {
+		tracing {
+			span model_gateway
+		}
+		reverse_proxy /model_gateway/api/* model-gateway:{$MODEL_GATEWAY_PORT} {
+			flush_interval -1
+		}
+		reverse_proxy model-gateway:{$MODEL_GATEWAY_PORT}
 	}
-	reverse_proxy /api/* model-gateway:{$MODEL_GATEWAY_PORT} {
-		flush_interval -1
-	}
-	reverse_proxy model-gateway:{$MODEL_GATEWAY_PORT}
 }

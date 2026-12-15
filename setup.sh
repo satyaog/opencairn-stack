@@ -248,13 +248,15 @@ URI_SCHEME=$(get_deploy_value URI_SCHEME)
 STACK_DOMAIN=$(get_deploy_value STACK_DOMAIN)
 STACK_DOMAIN="${STACK_DOMAIN:-localhost}"
 STACK_PORT=$(get_deploy_value STACK_PORT)
-url="$URI_SCHEME://$STACK_DOMAIN:$STACK_PORT"
+base_url="$URI_SCHEME://$STACK_DOMAIN:$STACK_PORT"
+model_gateway_url="$base_url/model_gateway"
+observability_url="$base_url/observability"
 
 if $google_sso_opt; then
   echo "\
 In https://console.cloud.google.com/auth/clients, add these URIs under Authorized redirect URIs:
-  Model gateway: $url/auth/google/callback
-  Grafana: $url/grafana/login/google"
+  Model gateway: $model_gateway_url/auth/google/callback
+  Observability: $observability_url/login/google"
   echo ""
 fi
 
@@ -279,7 +281,7 @@ Failed to start the OpenCairn stack. To check the docker logs:
   fi
   model_gateway_status="${model_gateway_status:-Unhealthy}"
 
-  if check_service_status observability-stack >/dev/null; then
+  if check_service_status observability >/dev/null; then
     observability_status=Healthy
   fi
   observability_status="${observability_status:-Unhealthy}"
@@ -298,12 +300,12 @@ fi
 exec 1>&3
 exec 3>&-
 
-print_model_gateway_status "$url" "${model_gateway_status:--}"
+print_model_gateway_status "$model_gateway_url" "${model_gateway_status:--}"
 echo ""
 
 echo "\
 # Observability
-  URL: $url/grafana
+  URL: $observability_url
   User: $(get_deploy_value GF_SECURITY_ADMIN_USER)
   Password: $(unwrap_quote "$GF_SECURITY_ADMIN_PASSWORD")
   Status: ${observability_status:--}"

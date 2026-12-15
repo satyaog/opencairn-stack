@@ -40,7 +40,7 @@ services:
     depends_on:
       model-gateway:
         condition: service_healthy
-      observability-stack:
+      observability:
         condition: service_healthy
     logging: *logging
 
@@ -58,6 +58,7 @@ services:
       MODEL_SERVER_PORT: ${MODEL_SERVER_PORT:?}
       OTARI_MAIL_FROM_EMAIL: ${OTARI_MAIL_FROM_EMAIL}
       OTARI_PUBLIC_BASE_URL: ${OTARI_PUBLIC_BASE_URL}
+      OTARI_UI_BASE_URL: ${OTARI_UI_BASE_URL}
       OTARI_OAUTH_GOOGLE_CLIENT_ID: ${AUTH_GOOGLE_CLIENT_ID}
       OTARI_OAUTH_GOOGLE_CLIENT_SECRET: ${AUTH_GOOGLE_CLIENT_SECRET}
       OTARI_SMTP_HOST: ${SMTP_RELAY_HOST:?}
@@ -85,7 +86,7 @@ services:
         condition: service_healthy
       model-server:
         condition: service_healthy
-      observability-stack:
+      observability:
         condition: service_started
     logging: *logging
 
@@ -138,11 +139,11 @@ services:
       retries: 3
       start_period: 45m
     depends_on:
-      observability-stack:
+      observability:
         condition: service_started
     logging: *logging
 
-  observability-stack:
+  observability:
     image: grafana/otel-lgtm:0.42.0
     restart: unless-stopped
     security_opt:

@@ -23,6 +23,6 @@ services:
       - --enable-mfu-metrics
       - --enable-trace
       - --otlp-traces-endpoint
-      - observability-stack:${OTEL_OTLP_GRPC_PORT:?}
+      - observability:${OTEL_OTLP_GRPC_PORT:?}
       - --config
       - /etc/model-server/config.yaml
