@@ -66,7 +66,6 @@ select_step hardware_target "hardware target" "${hw_opts[@]}"
 ## Select the model. Keep only the recipes for the hardware.
 mapfile -t by_hw < <(for r in "${recipes[@]}"; do echo "$r" | grep "^$hardware_target/" | cut -d"/" -f2- || true ; done | sort -u)
 mapfile -t model_opts < <(for r in "${by_hw[@]}"; do echo "$r" | cut -d"/" -f1-2 ; done | sort -u)
-mapfile -t model_opts < <(for mo in "${model_opts[@]}"; do echo "${mo#*/}/${mo%/*}" ; done | sort -u)
 select_step model "model name" "${model_opts[@]}"
 IFS=/ read -r model_publisher model_name <<< "$model"
 

@@ -7,4 +7,5 @@ default-chat-template-kwargs:
   enable_thinking: true
 context-length: 131072
 
+max-total-tokens: 174080  # ~4 GiB
 # mem-fraction-static: 0.25  # Uncomment to limit VRAM use to 25%

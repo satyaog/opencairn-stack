@@ -6,4 +6,5 @@ default-chat-template-kwargs:
   enable_thinking: true
 max-model-len: 131072
 
+kv-cache-memory-bytes: 4294967296  # 4 GiB
 # gpu-memory-utilization: 0.25  # Uncomment to limit VRAM use to 25%

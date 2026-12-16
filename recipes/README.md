@@ -21,6 +21,9 @@ The path of a recipe shows the four parts of the recipe:
 - `<MODEL_PUBLISHER>`: the organization that provides the model.
 - `<MODEL_SERVER>`: the model server.
 
+Use `cpu-starter` or `nvidia-starter` to test the stack on hardware with limited
+resources. See the recipe's `README.md` for its estimated minimum requirements.
+
 ## `README.md`
 
 This file describes the recipe and contains the source the recipe is based on,

@@ -1,6 +1,6 @@
 # MiniCPM5-1B - vLLM on NVIDIA GPU
 
-This recipe serves the openbmb/MiniCPM5-1B model. It uses the vLLM server on NVIDIA GPU hardware. This is an example recipe.
+This recipe uses the vLLM server to serve the openbmb/MiniCPM5-1B model on NVIDIA GPU hardware. This is an example recipe.
 
 ## Estimated minimum requirements
 
