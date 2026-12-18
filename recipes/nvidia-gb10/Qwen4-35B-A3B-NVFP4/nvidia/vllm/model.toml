@@ -1,15 +1,15 @@
 # Source: https://github.com/anomalyco/models.dev/blob/7c28cc587ee1323f4efef56d1deba329380d65d5/models/alibaba/qwen4-35b-a3b.toml
 schema = 2
 base_model = "alibaba/qwen4-35b-a3b"
-name = "Qwen4 35B-A3B NVFP4"
-description = "Multimodal mixture-of-experts model for coding, reasoning and tool calls on GB10"
+name = "Qwen4 35B-A3B"
+description = "Qwen 4 small MoE (35B total, 3B active) with vision, tool calling and reasoning"
 family = "qwen"
 open_weights = true
-release_date = "2026-12-03"
+release_date = "2026-12-04"
 license = "apache-2.0"
 
 [modalities]
-input = ["text", "image/jpeg", "image/png", "image/webp", "video/mp4"]
+input = ["text", "image/bmp", "image/jpeg", "image/png", "image/tiff", "image/webp", "image/heic", "video/mp4", "video/x-msvideo", "video/x-matroska", "video/quicktime", "video/x-flv", "video/x-ms-wmv"]
 output = ["text"]
 
 [cost]
@@ -24,12 +24,11 @@ video.input.cache = { read = 0, write = 0 }
 [capabilities]
 tools = { supported = true }
 reasoning = { supported = true }
-structured_output = true
 temperature = true
 top_p = true
 top_k = true
 
 [[weights]]
 label = "Hugging Face"
-url = "https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4"
+url = "https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4"
 quantization = "nvfp4"
