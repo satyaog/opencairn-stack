@@ -1,0 +1,4 @@
+services:
+  model-server:
+    image: vllm/vllm-openai:nigthly@sha256:dcf6956985060928409ca5a818d8de1a0e40a3c907231ed7ebab1806f15e31e2
+    runtime: nvidia
