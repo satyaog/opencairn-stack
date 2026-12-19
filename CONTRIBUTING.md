@@ -1,6 +1,6 @@
 # Contributing to OpenCairn
 
-Anyone can report a bug in the OpenCairn stack. For now, we accept pull requests only from OpenCairn team members.
+Anyone can report a bug in the OpenCairn stack. For now, we accept pull requests only from OpenCairn collaborators.
 We plan to accept external pull requests once our review process is fully in place.
 If you have a fix, describe it in the issue.
 
